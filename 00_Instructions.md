@@ -11,9 +11,10 @@ Beschreibe hier, was in der aktuellen Session umgesetzt werden soll.
 
 2026.12.15-A [ ] CRUD (Create, Update, Delete)
 	Findings:
-		- [OK] Dialog 'Entwickler bearbeiten'->'Arbeitspensum' : Die Daten Von, Bis, Pensum sind erst OK - Update ersichtlich, müssten aber gleich nach dessen Eingabe angezeigt werden
+		- Dialog 'Entwickler bearbeiten'->'Arbeitspensum' : Die Daten Von, Bis, Pensum sind erst OK - Update ersichtlich, müssten aber gleich nach dessen Eingabe angezeigt werden
 			→ behoben 2026-12-15: Spaltenbreiten richten sich jetzt nach den Eingabefeldern (Datum, Pensum), neue Zeilen sind sofort lesbar
 		- [] Entwickler hat Namen und Vornamen
+			→ behoben
 
 ---
 
