@@ -35,6 +35,7 @@ private:
     void appendRow(const Row &row);
     void addNewRow();
     void removeRowOf(QWidget *button);
+    void sortRows(int column, Qt::SortOrder order);
     int removeColumn() const;
 
     ExtraColumn m_extra;

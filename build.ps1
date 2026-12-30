@@ -1,4 +1,4 @@
-# Builds PO_App and deploys a double-clickable executable into .\bin
+# Builds and tests PO_App and deploys a double-clickable executable into .\bin
 # Native tools write warnings to stderr; failures are detected via $LASTEXITCODE instead.
 $ErrorActionPreference = 'Continue'
 
@@ -15,8 +15,12 @@ if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed' }
 cmake --build $build
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 
+ctest --test-dir $build --output-on-failure
+if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+
 New-Item -ItemType Directory -Force $bin | Out-Null
-Copy-Item (Join-Path $build 'PO_App.exe') $bin -Force
+# Stops here if PO_App.exe is still running, instead of keeping the old version.
+Copy-Item (Join-Path $build 'PO_App.exe') $bin -Force -ErrorAction Stop
 
 windeployqt --release --no-translations --no-system-d3d-compiler --no-opengl-sw (Join-Path $bin 'PO_App.exe')
 if ($LASTEXITCODE -ne 0) { throw 'windeployqt failed' }

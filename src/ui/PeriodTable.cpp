@@ -1,5 +1,7 @@
 #include "PeriodTable.h"
 
+#include "Widgets.h"
+
 #include <QDateEdit>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -11,18 +13,6 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
-
-namespace {
-
-QDateEdit *createDateEdit(const QDate &date)
-{
-    auto *edit = new QDateEdit(date);
-    edit->setDisplayFormat("dd.MM.yyyy");
-    edit->setCalendarPopup(true);
-    return edit;
-}
-
-} // namespace
 
 PeriodTable::PeriodTable(ExtraColumn extra, const QString &extraHeader, bool allowOverlap,
                          const QString &addButtonText, QWidget *parent)
@@ -66,6 +56,11 @@ PeriodTable::PeriodTable(ExtraColumn extra, const QString &extraHeader, bool all
     const int rowHeight = std::max(dateProbe.sizeHint().height(), spinProbe.sizeHint().height());
     m_table->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     m_table->verticalHeader()->setDefaultSectionSize(rowHeight + 4);
+
+    // The built-in sorting does not move cell widgets. Rows start sorted by date.
+    header->setSortIndicatorShown(true);
+    header->setSortIndicator(0, Qt::AscendingOrder);
+    connect(header, &QHeaderView::sortIndicatorChanged, this, &PeriodTable::sortRows);
 
     auto *addButton = new QPushButton(addButtonText, this);
     connect(addButton, &QPushButton::clicked, this, &PeriodTable::addNewRow);
@@ -127,6 +122,26 @@ void PeriodTable::appendRow(const Row &row)
     m_table->setCellWidget(r, removeColumn(), removeButton);
 }
 
+void PeriodTable::sortRows(int column, Qt::SortOrder order)
+{
+    if (column < 0 || column == removeColumn())
+        return;
+    const auto less = [this, column](const Row &a, const Row &b) {
+        if (column == 0)
+            return a.from < b.from;
+        if (column == 1)
+            return a.to < b.to;
+        if (m_extra == ExtraColumn::Percent)
+            return a.percent < b.percent;
+        return a.text.localeAwareCompare(b.text) < 0;
+    };
+    QList<Row> sorted = rows();
+    std::stable_sort(sorted.begin(), sorted.end(), [&](const Row &a, const Row &b) {
+        return order == Qt::AscendingOrder ? less(a, b) : less(b, a);
+    });
+    setRows(sorted);
+}
+
 void PeriodTable::addNewRow()
 {
     // A new workload starts the day after the previous workload ends.
@@ -186,7 +201,7 @@ bool PeriodTable::validate(QString *errorMessage) const
     if (!m_allowOverlap) {
         for (int i = 1; i < all.size(); ++i) {
             if (all[i].from <= all[i - 1].to) {
-                *errorMessage = tr("Die Perioden ab %1 und ab %2 ueberschneiden sich.")
+                *errorMessage = tr("Die Perioden ab %1 und ab %2 überschneiden sich.")
                                     .arg(all[i - 1].from.toString("dd.MM.yyyy"),
                                          all[i].from.toString("dd.MM.yyyy"));
                 return false;

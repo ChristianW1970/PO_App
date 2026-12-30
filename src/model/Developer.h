@@ -4,8 +4,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
-
-#include <array>
+#include <QStringList>
 
 // Date range with inclusive bounds.
 struct Period {
@@ -27,20 +26,16 @@ struct OtherProjectAssignment {
     QString project;
 };
 
-// Half-day absence flags for one weekday.
-struct DayAbsence {
-    bool morning = false;
-    bool afternoon = false;
-};
+// Developers are never deleted; those who have left the company are "Retired".
+enum class DeveloperStatus { Active, Inactive, Retired };
 
 struct Developer {
     QString id;
     QString lastName;
     QString firstName;
-    bool active = true;
+    DeveloperStatus status = DeveloperStatus::Active;
     QList<Workload> workloads;
-    // Index 0 = Monday ... 6 = Sunday (Qt::DayOfWeek - 1).
-    std::array<DayAbsence, 7> weeklyAbsence{};
+    QStringList skillIds;
     QList<Period> vacations;
     QList<OtherProjectAssignment> otherProjects;
 

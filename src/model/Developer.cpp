@@ -4,9 +4,6 @@
 
 namespace {
 
-const char *const kDayKeys[7] = {"monday", "tuesday", "wednesday", "thursday",
-                                 "friday", "saturday", "sunday"};
-
 QJsonObject periodToJson(const Period &p)
 {
     return QJsonObject{{"from", p.from.toString(Qt::ISODate)},
@@ -17,6 +14,18 @@ Period periodFromJson(const QJsonObject &obj)
 {
     return Period{QDate::fromString(obj.value("from").toString(), Qt::ISODate),
                   QDate::fromString(obj.value("to").toString(), Qt::ISODate)};
+}
+
+// Values in the files, in the order of the enum.
+const QStringList kStatusKeys{"active", "inactive", "retired"};
+
+DeveloperStatus statusFromJson(const QJsonObject &obj)
+{
+    const auto index = kStatusKeys.indexOf(obj.value("status").toString());
+    if (index >= 0)
+        return DeveloperStatus(index);
+    // Older files have a flag or, before that, no information at all.
+    return obj.value("active").toBool(true) ? DeveloperStatus::Active : DeveloperStatus::Inactive;
 }
 
 } // namespace
@@ -46,13 +55,6 @@ QJsonObject Developer::toJson() const
         workloadArray.append(o);
     }
 
-    QJsonObject absenceObj;
-    for (int i = 0; i < 7; ++i) {
-        absenceObj.insert(kDayKeys[i],
-                          QJsonObject{{"morning", weeklyAbsence[i].morning},
-                                      {"afternoon", weeklyAbsence[i].afternoon}});
-    }
-
     QJsonArray vacationArray;
     for (const Period &p : vacations)
         vacationArray.append(periodToJson(p));
@@ -67,9 +69,9 @@ QJsonObject Developer::toJson() const
     return QJsonObject{{"id", id},
                        {"lastName", lastName},
                        {"firstName", firstName},
-                       {"active", active},
+                       {"status", kStatusKeys.at(int(status))},
                        {"workloads", workloadArray},
-                       {"weeklyAbsence", absenceObj},
+                       {"skillIds", QJsonArray::fromStringList(skillIds)},
                        {"vacations", vacationArray},
                        {"otherProjects", otherArray}};
 }
@@ -84,20 +86,12 @@ Developer Developer::fromJson(const QJsonObject &obj)
     // keep it as last name so no data is lost; the user can split it in the dialog.
     if (!obj.contains("lastName"))
         dev.lastName = obj.value("name").toString();
-    // Files written before the active flag existed treat everyone as active.
-    dev.active = obj.value("active").toBool(true);
+    dev.status = statusFromJson(obj);
 
     const QJsonArray workloadArray = obj.value("workloads").toArray();
     for (const QJsonValue &v : workloadArray) {
         const QJsonObject o = v.toObject();
         dev.workloads.append(Workload{periodFromJson(o), o.value("percent").toInt(100)});
-    }
-
-    const QJsonObject absenceObj = obj.value("weeklyAbsence").toObject();
-    for (int i = 0; i < 7; ++i) {
-        const QJsonObject day = absenceObj.value(kDayKeys[i]).toObject();
-        dev.weeklyAbsence[i].morning = day.value("morning").toBool();
-        dev.weeklyAbsence[i].afternoon = day.value("afternoon").toBool();
     }
 
     const QJsonArray vacationArray = obj.value("vacations").toArray();
@@ -110,6 +104,10 @@ Developer Developer::fromJson(const QJsonObject &obj)
         dev.otherProjects.append(
             OtherProjectAssignment{periodFromJson(o), o.value("project").toString()});
     }
+
+    const QJsonArray skillArray = obj.value("skillIds").toArray();
+    for (const QJsonValue &v : skillArray)
+        dev.skillIds << v.toString();
 
     return dev;
 }
